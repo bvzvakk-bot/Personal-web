@@ -95,7 +95,7 @@ object GeminiClient {
             val answer = parts?.let { array ->
                 (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optString("text") }.joinToString("\n").trim()
             }.orEmpty()
-            if (answer.isBlank()) "Gemini returned no text. Try asking again." else answer
+            return if (answer.isBlank()) "Gemini returned no text. Try asking again." else answer
         } finally {
             connection.disconnect()
         }
