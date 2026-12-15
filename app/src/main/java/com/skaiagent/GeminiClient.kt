@@ -15,13 +15,13 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Stores the user's Gemini API key encrypted with an Android Keystore AES key.
- * For a production app distributed publicly, route requests through a private backend
- * so API credentials are not embedded in a client application.
+ * For production distribution, route requests through a private backend.
  */
 object GeminiClient {
     private const val PREFS = "sk_ai_secure"
     private const val KEY_ALIAS = "sk_ai_gemini_key_v1"
-    private const val MODEL = "gemini-3.8-flash"
+    private const val PRIMARY_MODEL = "gemini-3.8-flash"
+    private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
     fun saveApiKey(context: Context, apiKey: String) {
         val key = getOrCreateSecretKey()
@@ -64,7 +64,22 @@ object GeminiClient {
 
     fun ask(context: Context, prompt: String): String {
         val apiKey = readApiKey(context)
-        val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+        val primary = requestModel(apiKey, prompt, PRIMARY_MODEL)
+        if (primary.status == 429 || primary.status == 503 || primary.status == 500) {
+            val fallback = requestModel(apiKey, prompt, FALLBACK_MODEL)
+            if (fallback.status in 200..299) return fallback.answer
+            throw IllegalStateException(fallback.error ?: primary.error ?: "Gemini is temporarily busy. Please try again.")
+        }
+        if (primary.status !in 200..299) {
+            throw IllegalStateException(primary.error ?: "Gemini request failed (HTTP ${primary.status}). Check your API key and quota.")
+        }
+        return primary.answer
+    }
+
+    private data class ModelResult(val status: Int, val answer: String = "", val error: String? = null)
+
+    private fun requestModel(apiKey: String, prompt: String, model: String): ModelResult {
+        val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20000
@@ -87,7 +102,7 @@ object GeminiClient {
             val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
                 val message = runCatching { JSONObject(response).getJSONObject("error").getString("message") }.getOrNull()
-                throw IllegalStateException(message ?: "Gemini request failed (HTTP $status). Check your API key and quota.")
+                return ModelResult(status, error = message ?: "Gemini request failed (HTTP $status).")
             }
             val json = JSONObject(response)
             val candidates = json.optJSONArray("candidates")
@@ -95,7 +110,7 @@ object GeminiClient {
             val answer = parts?.let { array ->
                 (0 until array.length()).mapNotNull { array.optJSONObject(it)?.optString("text") }.joinToString("\n").trim()
             }.orEmpty()
-            return if (answer.isBlank()) "Gemini returned no text. Try asking again." else answer
+            return ModelResult(status, answer = if (answer.isBlank()) "Gemini returned no text. Try asking again." else answer)
         } finally {
             connection.disconnect()
         }
