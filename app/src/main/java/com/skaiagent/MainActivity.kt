@@ -69,6 +69,7 @@ private fun AgentScreen(onSpeak: (String) -> Unit, onVoice: () -> Unit) {
     var apiKey by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (GeminiClient.hasApiKey(context)) "Gemini key saved" else "Gemini not connected") }
+    var inbox by remember { mutableStateOf("Tap refresh to view locally captured notifications.") }
     val notificationAccess = remember {
         android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
             ?.contains(context.packageName) == true
@@ -92,6 +93,10 @@ private fun AgentScreen(onSpeak: (String) -> Unit, onVoice: () -> Unit) {
                     TextButton(onClick = { context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }) {
                         Text("Configure notification access")
                     }
+                    TextButton(onClick = { inbox = NotificationStore.recent(context) }) {
+                        Text("Refresh notification inbox")
+                    }
+                    Text(inbox, style = MaterialTheme.typography.bodySmall, maxLines = 5)
                 }
             }
             Spacer(Modifier.height(12.dp))
