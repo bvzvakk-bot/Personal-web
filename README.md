@@ -1,17 +1,27 @@
 # SK AI Agent
 
-Android 14+ native starter app using Kotlin and Jetpack Compose.
+Native Android assistant built with Kotlin and Jetpack Compose (Android 8+ minimum; optimized for Android 14+).
 
-## Current build
-- Modern white-and-blue Compose interface
-- Chat UI shell (AI backend is not configured yet)
-- Voice input using Android SpeechRecognizer
-- Text-to-speech replies
-- Notification-listener foundation for user-approved notification assistance
-- GitHub Actions workflow to build a debug APK
+## Implemented
+- Jetpack Compose chat interface
+- Gemini API chat integration with encrypted Android Keystore storage
+- Primary/fallback model request handling
+- Voice input entry point and text-to-speech responses
+- Notification-listener service declaration; the device owner must explicitly grant notification access
+- GitHub Actions workflow that builds and uploads a debug APK
+
+## In progress
+- Notification inbox and user-approved suggested replies
+- Business automation workflows and lead tracking
+- Provider integrations for WhatsApp Business, Facebook/Meta, Messenger, and Gmail
+- Optional provider/model selection and secure backend relay
+- Background scheduling, audit history, and automation controls
+
+## Important limitations
+- Installing the app does not grant notification access; the user must enable it in Android Settings.
+- This build does not silently read or send messages. Messaging automation requires supported official provider APIs, user authorization, and explicit configuration.
+- Never commit API keys or access tokens. The current Gemini key is stored locally using Android Keystore encryption; a production multi-user release should use a private backend.
+- Third-party platforms may restrict automated messaging and require business verification, templates, or webhooks.
 
 ## Build
-Push to GitHub; the workflow at `.github/workflows/android.yml` builds a debug APK and uploads it as an Actions artifact.
-
-## Important
-This starter does not silently send WhatsApp messages. Notification access is optional and must be enabled by the user in Android Settings. Actual AI responses require a backend/API integration and credentials; do not commit API keys to this repository.
+Push to main or run the Android APK workflow manually in GitHub Actions. The workflow uploads app-debug.apk as an Actions artifact.
