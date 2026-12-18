@@ -38,7 +38,25 @@ export default function Home() {
     } catch (e) { setAiError(e instanceof Error ? e.message : "Something went wrong."); }
     finally { setAiLoading(false); }
   }
-  function importCsv(file: File) {\n    Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true, complete: (result) => {\n      const rows = result.data.map((row, index) => {\n        const entries = Object.entries(row);\n        const pick = (patterns: RegExp[]) => entries.find(([key, value]) => patterns.some(pattern => pattern.test(key.toLowerCase())) && String(value || "").trim())?.[1]?.trim() || "";\n        const name = pick([/^(title|name|product|product title|item)$/i, /product.*(name|title)/i]);\n        if (!name) return null;\n        const priceText = pick([/selling.?price/i, /variant.?price/i, /^price$/i, /retail.?price/i]);\n        const commissionText = pick([/commission/i, /profit/i, /margin/i]);\n        const number = (value: string) => { const parsed = Number(value.replace(/[^0-9.]/g, "")); return Number.isFinite(parsed) ? parsed : 0; };\n        return { id: Date.now() + index, name, category: pick([/category/i, /product.?type/i]) || "Imported", price: number(priceText), commission: number(commissionText), status: "Draft" as const };\n      }).filter((row): row is Product => row !== null);\n      if (!rows.length) { notify("No product names found. Check that your CSV includes a product title or name column."); return; }\n      setProducts(current => [...rows, ...current]);\n      notify(rows.length + " products imported as drafts. Review prices and commission before use.");\n    }, error: (error) => notify("CSV import failed: " + error.message) });\n  }\n\n  function addDraft() {
+  function importCsv(file: File) {
+    Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true, complete: (result) => {
+      const rows = result.data.map((row, index) => {
+        const entries = Object.entries(row);
+        const pick = (patterns: RegExp[]) => entries.find(([key, value]) => patterns.some(pattern => pattern.test(key.toLowerCase())) && String(value || "").trim())?.[1]?.trim() || "";
+        const name = pick([/^(title|name|product|product title|item)$/i, /product.*(name|title)/i]);
+        if (!name) return null;
+        const priceText = pick([/selling.?price/i, /variant.?price/i, /^price$/i, /retail.?price/i]);
+        const commissionText = pick([/commission/i, /profit/i, /margin/i]);
+        const number = (value: string) => { const parsed = Number(value.replace(/[^0-9.]/g, "")); return Number.isFinite(parsed) ? parsed : 0; };
+        return { id: Date.now() + index, name, category: pick([/category/i, /product.?type/i]) || "Imported", price: number(priceText), commission: number(commissionText), status: "Draft" as const };
+      }).filter((row): row is Product => row !== null);
+      if (!rows.length) { notify("No product names found. Check that your CSV includes a product title or name column."); return; }
+      setProducts(current => [...rows, ...current]);
+      notify(rows.length + " products imported as drafts. Review prices and commission before use.");
+    }, error: (error) => notify("CSV import failed: " + error.message) });
+  }
+
+  function addDraft() {
     if (!productName.trim()) return;
     setProducts(p => [{ id: Date.now(), name: productName.trim(), category: "New", price: 0, commission: 0, status: "Draft" }, ...p]);
     setProductName(""); setDetails(""); setCopy(null); notify("Product draft added to your catalogue.");
