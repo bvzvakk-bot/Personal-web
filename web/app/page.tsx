@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Papa from "papaparse";
 
-type Product = { id: number; name: string; category: string; price: number; commission: number; status: "Ready" | "Draft" | "Needs review" };
+type Product = { id: number | string; name: string; category: string; price: number; commission: number; status: "Ready" | "Draft" | "Needs review" };
 type Copy = { title: string; description: string; facebookCaption: string; whatsappMessage: string; tiktokCaption: string; hashtags: string[] };
 const initialProducts: Product[] = [
   { id: 1, name: "Portable Mini Blender", category: "Kitchen", price: 2450, commission: 450, status: "Ready" },
@@ -25,7 +25,13 @@ export default function Home() {
   const [automation, setAutomation] = useState({ productResearch: true, contentDrafts: true, inboxAssistant: true, autoPublish: false, orderSync: false });
   const [toast, setToast] = useState("");
 
-  useEffect(() => { fetch("/api/health").then(r => r.json()).then(d => setIntegrations(d.integrations)).catch(() => setIntegrations({})); }, []);
+  useEffect(() => {
+    fetch("/api/health").then(r => r.json()).then(d => setIntegrations(d.integrations)).catch(() => setIntegrations({}));
+    fetch("/api/products").then(async r => { if (!r.ok) throw new Error("Database is not connected yet."); return r.json(); }).then(d => {
+      const saved: Product[] = (d.products || []).map((p: any) => ({ id: p.id, name: p.name, category: p.category || "Imported", price: Number(p.selling_price || 0), commission: Number(p.commission || 0), status: p.status === "ready" ? "Ready" : p.status === "needs_review" ? "Needs review" : "Draft" }));
+      setProducts(saved);
+    }).catch(() => { /* Keep sample workspace visible until the Supabase project is configured. */ });
+  }, []);
   const filtered = useMemo(() => products.filter(p => (p.name + p.category).toLowerCase().includes(query.toLowerCase())), [products, query]);
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 3000); };
   async function generateCopy() {
@@ -73,7 +79,7 @@ export default function Home() {
     </aside>
 
     <section className="main-area">
-      <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="live-dot">System operational</span><button className="icon-button" aria-label="Notifications">♧<i /></button><div className="avatar small-avatar">SK</div></div></header>
+      <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{tab}</b></div><div className="top-actions"><span className="live-dot">System operational</span><form action="/api/auth/signout" method="post"><button className="outline-button" type="submit">Sign out</button></form><button className="icon-button" aria-label="Notifications">♧<i /></button><div className="avatar small-avatar">SK</div></div></header>
       <div className="content">
         <div className="welcome-row"><div><div className="eyebrow">FRIDAY, 18 DECEMBER 2026</div><h1>{tab === "Overview" ? "Good afternoon, SK" : tab}</h1><p>{tab === "Overview" ? "Here's what's happening with your reseller business today." : "Manage your " + tab.toLowerCase() + " operations from one workspace."}</p></div><button className="primary-button" onClick={() => setTab("AI Studio")}><span>✦</span> Create with AI</button></div>
 
