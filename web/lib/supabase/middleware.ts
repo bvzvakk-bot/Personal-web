@@ -19,7 +19,7 @@ export async function updateSession(request: NextRequest) {
   });
 
   const { data: { user } } = await supabase.auth.getUser();
-  const isPublic = request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/auth/callback") || request.nextUrl.pathname.startsWith("/api/health");
+  const isPublic = request.nextUrl.pathname.startsWith("/login") || request.nextUrl.pathname.startsWith("/auth/callback") || request.nextUrl.pathname.startsWith("/api/health") || request.nextUrl.pathname.startsWith("/api/whatsapp/webhook");
   if (!user && !isPublic && !request.nextUrl.pathname.startsWith("/_next")) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
