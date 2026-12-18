@@ -115,3 +115,54 @@ create policy "Users manage messages in own conversations" on public.messages fo
 );
 create policy "Users manage own automation rules" on public.automation_rules for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users view own provider connections" on public.provider_connections for select using (auth.uid() = user_id);
+
+
+-- Profile bootstrap for newly registered users.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, store_name, country_code, currency_code)
+  values (new.id, coalesce(new.raw_user_meta_data->>'store_name', 'My Store'), 'PK', 'PKR')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute procedure public.handle_new_user();
+
+create table if not exists public.automation_runs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  workflow_key text not null,
+  status text not null default 'queued' check (status in ('queued','running','succeeded','failed','cancelled')),
+  input jsonb not null default '{}'::jsonb,
+  output jsonb not null default '{}'::jsonb,
+  error_message text,
+  started_at timestamptz,
+  finished_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.automation_runs enable row level security;
+create policy "Users view own automation runs" on public.automation_runs for select using (auth.uid() = user_id);
+create policy "Users create own automation runs" on public.automation_runs for insert with check (auth.uid() = user_id);
+
+create index if not exists products_user_created_idx on public.products(user_id, created_at desc);
+create index if not exists orders_user_created_idx on public.orders(user_id, created_at desc);
+create index if not exists conversations_user_last_message_idx on public.conversations(user_id, last_message_at desc);
+create index if not exists messages_conversation_created_idx on public.messages(conversation_id, created_at desc);
+create index if not exists automation_runs_user_created_idx on public.automation_runs(user_id, created_at desc);
+
+create or replace function public.set_updated_at()
+returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end; $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['products','orders','automation_rules','provider_connections'] loop
+    execute format('drop trigger if exists set_%I_updated_at on public.%I', t, t);
+    execute format('create trigger set_%I_updated_at before update on public.%I for each row execute procedure public.set_updated_at()', t, t);
+  end loop;
+end $$;
