@@ -19,6 +19,10 @@ npm run dev
 
 Open http://localhost:3000. Without credentials, the dashboard and demo catalogue still work. Add `GEMINI_API_KEY` to `.env.local` to activate AI Studio. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to enable login and persistent products. The publishable key is designed for client use; database access is restricted by RLS. Never expose a Supabase secret/service-role key in browser code or commit it.
 
+## Validation
+
+Run `npm run lint` and `npm run build` from the `web` directory before deploying. GitHub Actions runs both checks for changes to this directory.
+
 ## API
 - `GET /api/health` — reports which provider credentials are configured (never returns secrets).
 - `POST /api/ai/generate` — generates a product listing and social captions using Gemini.
