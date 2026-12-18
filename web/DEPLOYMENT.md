@@ -1,0 +1,21 @@
+# Deployment checklist
+
+## Vercel
+1. Import the GitHub repository into Vercel.
+2. Set the project root directory to `web`.
+3. Add environment variables from `.env.example` in Vercel Project Settings.
+4. Deploy to a preview URL, test health and AI endpoints, then promote to production.
+5. Set the WhatsApp webhook URL to `https://YOUR_DOMAIN/api/whatsapp/webhook` and use the same `WHATSAPP_VERIFY_TOKEN` in Meta's webhook configuration.
+
+## WhatsApp inbound support
+- Configure Meta WhatsApp Cloud API and subscribe the app to the `messages` webhook field.
+- Set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, and `WHATSAPP_APP_SECRET`.
+- Set `WHATSAPP_AUTO_REPLY=true` only after testing with a business test number and reviewing the reply prompt.
+- The webhook validates Meta's SHA-256 signature. It replies only to inbound text messages. It does not send unsolicited outbound campaigns. Ensure replies comply with the customer-service window and approved-template rules.
+- This first version does not yet persist webhook events or deduplicate Meta retries; use a durable queue/database before scaling.
+
+## Production gates
+- Add Supabase Auth and server-side RLS-backed persistence before storing customer/order data.
+- Store provider tokens in encrypted secret storage; do not put them in client code, logs, or plain database columns.
+- Add idempotency, webhook event persistence, rate limiting, abuse protection, monitoring and backups before enabling high-volume automation.
+- Meta Page publishing and TikTok direct publishing require app setup, OAuth consent, scopes, and review/audit as applicable. Never assume credentials imply permission to publish.
