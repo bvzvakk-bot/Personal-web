@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
       commission: Number.isFinite(Number(p.commission)) && Number(p.commission) >= 0 ? Number(p.commission) : null,
       currency_code: "PKR", status: p.status === "Ready" ? "ready" : "draft",
     }));
-    if (clean.some(p => !p.name)) return NextResponse.json({ error: "Every product must have a name." }, { status: 400 });
+    if (clean.some((p: { name: string }) => !p.name)) return NextResponse.json({ error: "Every product must have a name." }, { status: 400 });
     const { data, error } = await supabase.from("products").insert(clean).select("id,name,category,selling_price,commission,status,created_at");
     if (error) throw error;
     return NextResponse.json({ products: data }, { status: 201 });
