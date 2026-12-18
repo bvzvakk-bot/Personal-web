@@ -17,7 +17,8 @@ export default function LoginPage() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      const next = new URLSearchParams(window.location.search).get("next");\n      window.location.assign(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      const next = new URLSearchParams(window.location.search).get("next");
+      window.location.assign(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not sign in."); }
     finally { setLoading(false); }
   }
