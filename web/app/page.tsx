@@ -44,9 +44,9 @@ export default function Home() {
     } catch (e) { setAiError(e instanceof Error ? e.message : "Something went wrong."); }
     finally { setAiLoading(false); }
   }
-  function importCsv(file: File) {
-    Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true, complete: (result) => {
-      const rows = result.data.map((row, index) => {
+  async function importCsv(file: File) {
+    Papa.parse<Record<string, string>>(file, { header: true, skipEmptyLines: true, complete: async (result) => {
+      const rows = result.data.map((row) => {
         const entries = Object.entries(row);
         const pick = (patterns: RegExp[]) => entries.find(([key, value]) => patterns.some(pattern => pattern.test(key.toLowerCase())) && String(value || "").trim())?.[1]?.trim() || "";
         const name = pick([/^(title|name|product|product title|item)$/i, /product.*(name|title)/i]);
@@ -54,18 +54,30 @@ export default function Home() {
         const priceText = pick([/selling.?price/i, /variant.?price/i, /^price$/i, /retail.?price/i]);
         const commissionText = pick([/commission/i, /profit/i, /margin/i]);
         const number = (value: string) => { const parsed = Number(value.replace(/[^0-9.]/g, "")); return Number.isFinite(parsed) ? parsed : 0; };
-        return { id: Date.now() + index, name, category: pick([/category/i, /product.?type/i]) || "Imported", price: number(priceText), commission: number(commissionText), status: "Draft" as const };
-      }).filter((row): row is Product => row !== null);
+        return { name, category: pick([/category/i, /product.?type/i]) || "Imported", price: number(priceText), commission: number(commissionText) };
+      }).filter((row): row is {name:string;category:string;price:number;commission:number} => row !== null);
       if (!rows.length) { notify("No product names found. Check that your CSV includes a product title or name column."); return; }
-      setProducts(current => [...rows, ...current]);
-      notify(rows.length + " products imported as drafts. Review prices and commission before use.");
+      try {
+        const response = await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ products: rows.map(row => ({ ...row, status: "Draft", provider: "markaz_csv" })) }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not save imported products.");
+        const saved: Product[] = (data.products || []).map((item: any) => ({ id: item.id, name: item.name, category: item.category || "Imported", price: Number(item.selling_price || 0), commission: Number(item.commission || 0), status: "Draft" }));
+        setProducts(current => [...saved, ...current]);
+        notify(saved.length + " products saved to your database as drafts.");
+      } catch (error) { notify(error instanceof Error ? error.message : "Database unavailable. Products were not saved."); }
     }, error: (error) => notify("CSV import failed: " + error.message) });
   }
 
-  function addDraft() {
+  async function addDraft() {
     if (!productName.trim()) return;
-    setProducts(p => [{ id: Date.now(), name: productName.trim(), category: "New", price: 0, commission: 0, status: "Draft" }, ...p]);
-    setProductName(""); setDetails(""); setCopy(null); notify("Product draft added to your catalogue.");
+    try {
+      const response = await fetch("/api/products", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: productName.trim(), category: "New", price: 0, commission: 0, status: "Draft" }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save product.");
+      const item = data.products?.[0];
+      if (item) setProducts(current => [{ id: item.id, name: item.name, category: item.category || "New", price: Number(item.selling_price || 0), commission: Number(item.commission || 0), status: "Draft" }, ...current]);
+      setProductName(""); setDetails(""); setCopy(null); notify("Product draft saved to your database.");
+    } catch (error) { notify(error instanceof Error ? error.message : "Database unavailable. Product was not saved."); }
   }
 
   const nav = ["Overview", "Products", "AI Studio", "Marketing", "Inbox", "Orders", "Analytics", "Integrations", "Automation", "Settings"];
