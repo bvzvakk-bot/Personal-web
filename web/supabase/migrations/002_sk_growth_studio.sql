@@ -11,7 +11,7 @@ create table if not exists public.studio_projects (
  status text not null default 'proposed' check(status in ('proposed','approved','in_progress','review','delivered','cancelled')),
  due_date date, revision_limit integer not null default 2 check(revision_limit between 0 and 20),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique(id,user_id),
- foreign key(lead_id,user_id) references public.studio_leads(id,user_id) on delete set null
+ foreign key(lead_id,user_id) references public.studio_leads(id,user_id) on delete restrict
 );
 create table if not exists public.studio_payments (
  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade,
@@ -25,7 +25,7 @@ create table if not exists public.studio_content_jobs (
  project_id uuid, channel text not null default 'instagram', format text not null default 'post',
  brief text not null, generated_copy text, status text not null default 'draft' check(status in ('draft','needs_review','approved','delivered')),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
- foreign key(project_id,user_id) references public.studio_projects(id,user_id) on delete set null
+ foreign key(project_id,user_id) references public.studio_projects(id,user_id) on delete cascade
 );
 alter table public.studio_leads enable row level security;
 alter table public.studio_projects enable row level security;
