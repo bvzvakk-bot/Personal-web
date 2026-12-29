@@ -1,0 +1,13 @@
+import { NextRequest,NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+export const runtime="nodejs";
+export async function POST(req:NextRequest){
+const s=await createClient();const {data:{user},error}=await s.auth.getUser();if(error||!user)return NextResponse.json({error:"Sign in required."},{status:401});
+const key=process.env.GEMINI_API_KEY;if(!key)return NextResponse.json({error:"Gemini server key is not configured."},{status:503});
+let b:{kind?:string;business?:string;service?:string;details?:string;tone?:string};try{b=await req.json()}catch{return NextResponse.json({error:"Invalid request."},{status:400})}
+if(!["outreach","proposal","social","brief"].includes(b.kind||""))return NextResponse.json({error:"Choose outreach, proposal, social or brief."},{status:400});
+const business=(b.business||"small business").slice(0,160),service=(b.service||"social media content design").slice(0,160),details=(b.details||"").slice(0,2500);
+const instructions:Record<string,string>={outreach:"Write a short, respectful first-contact draft. Do not claim prior contact or guaranteed results.",proposal:"Write a proposal with deliverables, assumptions and placeholders for dates and price. Do not invent commitments.",social:"Write three caption concepts. Do not invent discounts, testimonials, stock or product facts.",brief:"Write a creative brief with objective, audience, message, formats, assets and approval checklist."};
+const prompt=["You assist SK Growth Studio, a small digital creative service.",instructions[b.kind||"brief"],"Tone: "+(b.tone||"friendly and professional"),"Business: "+business,"Service: "+service,"Known facts: "+(details||"None; do not invent facts."),"Use clear English or natural Roman Urdu. Return plain text. Never send messages or publish content."].join("\n");
+try{const model=process.env.GEMINI_MODEL||"gemini-2.5-flash";const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35}}),signal:AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok)return NextResponse.json({error:d?.error?.message||"AI request failed."},{status:r.status});const output=d?.candidates?.[0]?.content?.parts?.map((p:{text?:string})=>p.text||"").join("")||"";if(!output)return NextResponse.json({error:"AI returned an empty response."},{status:502});return NextResponse.json({text:output.slice(0,10000),model})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:"AI unavailable."},{status:502})}
+}
