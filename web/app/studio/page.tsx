@@ -1,4 +1,5 @@
 "use client";
+import "./studio.css";
 import {useCallback,useEffect,useMemo,useState} from "react";
 type Lead={id:string;business_name:string;city:string|null;service_interest:string|null;status:string};
 type Project={id:string;title:string;amount:number;status:string;due_date:string|null;lead_id:string|null};
